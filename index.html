@@ -116,9 +116,9 @@
     { id: "plop",   title: "Plop",    sub: "Bubbly pop" },
   ];
   const LEVELS = [
-    { id: "soft", title: "Soft steps", th: 0.11 },
-    { id: "normal", title: "Normal", th: 0.17 },
-    { id: "big", title: "Big steps only", th: 0.27 },
+    { id: "soft", title: "Soft steps", th: 0.025 },
+    { id: "normal", title: "Normal", th: 0.04 },
+    { id: "big", title: "Big steps only", th: 0.1 },
   ];
   const store = {
     get(k, d) { try { const v = localStorage.getItem("ss_" + k); return v === null ? d : JSON.parse(v); } catch { return d; } },
@@ -225,23 +225,40 @@
     const src = ctx.createBufferSource(); src.buffer = list[takeIdx]; src.connect(gain); src.start();
   }
 
-  // ---------- Step finder (same math as the iPhone app) ----------
-  const finder = { smooth: 0, armed: true, last: 0 };
+  // ---------- Step finder (learns how hard you walk) ----------
+  // The level is only the floor. The real bar follows your own steps: half of
+  // your recent step strength, so light steps with the phone in hand still count.
+  const finder = { smooth: 0, armed: true, last: 0, env: 0, grav: null, pos: 0, neg: 0 };
   const threshold = () => LEVELS.find(l => l.id === level).th;
   function onMotion(e) {
     if (!running) return;
-    const a = e.acceleration, g0 = e.accelerationIncludingGravity;
-    if (!a || !g0 || a.x === null || g0.x === null) return;
-    const ua = [a.x / 9.81, a.y / 9.81, a.z / 9.81];
-    const gr = [(g0.x - a.x) / 9.81, (g0.y - a.y) / 9.81, (g0.z - a.z) / 9.81];
+    const g0 = e.accelerationIncludingGravity, a = e.acceleration;
+    if (!g0 || g0.x === null) return;
+    const G = [g0.x / 9.81, g0.y / 9.81, g0.z / 9.81];
+    let ua, gr;
+    if (a && a.x !== null) {
+      ua = [a.x / 9.81, a.y / 9.81, a.z / 9.81];
+      gr = [G[0] - ua[0], G[1] - ua[1], G[2] - ua[2]];
+    } else {
+      // Some phones send no separate motion: pull gravity out ourselves.
+      if (!finder.grav) finder.grav = G.slice();
+      for (let i = 0; i < 3; i++) finder.grav[i] += 0.08 * (G[i] - finder.grav[i]);
+      gr = finder.grav; ua = [G[0] - gr[0], G[1] - gr[1], G[2] - gr[2]];
+    }
     const gl = Math.hypot(...gr) || 1;
-    const along = Math.abs((ua[0] * gr[0] + ua[1] * gr[1] + ua[2] * gr[2]) / gl);
-    const jolt = 0.7 * along + 0.3 * Math.hypot(...ua);
+    // Up and down along gravity. A step is one sharp push one way, so we only
+    // count the stronger side (it works out which side by itself).
+    const along = (ua[0] * gr[0] + ua[1] * gr[1] + ua[2] * gr[2]) / gl;
+    finder.pos = Math.max(finder.pos * 0.995, along);
+    finder.neg = Math.max(finder.neg * 0.995, -along);
+    const jolt = Math.max(0, finder.pos >= finder.neg ? along : -along);
     finder.smooth += 0.5 * (jolt - finder.smooth);
-    const now = performance.now() / 1000, th = threshold();
-    if (finder.armed && finder.smooth > th && now - finder.last > 0.28) {
+    finder.env = Math.max(finder.env * 0.993, finder.smooth);
+    const now = performance.now() / 1000;
+    const th = Math.max(threshold(), 0.5 * finder.env);
+    if (finder.armed && finder.smooth > th && now - finder.last > 0.3) {
       finder.armed = false; finder.last = now; didStep();
-    } else if (!finder.armed && finder.smooth < th * 0.45) {
+    } else if (!finder.armed && (finder.smooth < th * 0.5 || (now - finder.last > 0.7 && finder.smooth < th * 0.8))) {
       finder.armed = true;
     }
     gotMotion = true;
@@ -275,7 +292,7 @@
     }
     if (typeof DeviceMotionEvent === "undefined") return showWarn("This phone's browser doesn't share motion. Open the link in Safari.");
     window.addEventListener("devicemotion", onMotion);
-    running = true; gotMotion = false; finder.armed = true; finder.smooth = 0;
+    running = true; gotMotion = false; finder.armed = true; finder.smooth = 0; finder.env = 0; finder.grav = null; finder.pos = 0; finder.neg = 0;
     wake(true); render();
     setTimeout(() => { if (running && !gotMotion) showWarn("No motion coming in. Open the link in Safari (not inside Instagram or another app)."); }, 2500);
   }
