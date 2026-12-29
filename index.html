@@ -1,0 +1,297 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta http-equiv="Cache-Control" content="no-store">
+<title>Step Sound</title>
+<meta name="theme-color" content="#0b5f7a">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Step Sound">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="manifest" href="manifest.json">
+<style>
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body { margin: 0; min-height: 100%; }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, "SF Pro Rounded", "Segoe UI", sans-serif;
+    color: #fff;
+    background: linear-gradient(160deg, #1fb5b0 0%, #0e7d96 45%, #0b3d6e 100%) fixed;
+    padding: calc(env(safe-area-inset-top) + 16px) 18px calc(env(safe-area-inset-bottom) + 24px);
+    overflow-x: hidden;
+  }
+  .bubble { position: fixed; border-radius: 50%; background: rgba(255,255,255,.08); pointer-events: none; z-index: 0; }
+  main { position: relative; z-index: 1; max-width: 440px; margin: 0 auto; display: flex; flex-direction: column; gap: 14px; }
+  header { display: flex; align-items: center; gap: 10px; }
+  header h1 { font-size: 24px; margin: 0; flex: 1; letter-spacing: -.3px; }
+  .dot { display: flex; align-items: center; gap: 6px; font-size: 14px; font-weight: 600; padding: 6px 12px; border-radius: 99px; background: rgba(255,255,255,.15); }
+  .dot i { width: 9px; height: 9px; border-radius: 50%; background: #c9d6df; }
+  .dot.on i { background: #5dff9c; box-shadow: 0 0 8px #5dff9c; }
+  .card { background: rgba(255,255,255,.14); backdrop-filter: blur(18px); -webkit-backdrop-filter: blur(18px);
+    border: 1px solid rgba(255,255,255,.22); border-radius: 24px; padding: 18px; }
+  .count { text-align: center; }
+  .count .n { font-size: 76px; font-weight: 800; line-height: 1; font-variant-numeric: tabular-nums; transition: transform .12s; }
+  .count .n.bump { transform: scale(1.12); }
+  .count .lbl { opacity: .85; margin-top: 4px; }
+  .link { background: none; border: 0; color: #fff; opacity: .8; text-decoration: underline; font-size: 14px; margin-top: 8px; padding: 8px; }
+  .big { display: block; margin: 6px auto; width: 190px; height: 190px; border-radius: 50%; border: 0;
+    font-size: 24px; font-weight: 800; color: #0b3d6e; background: #fff;
+    box-shadow: 0 12px 30px rgba(0,0,0,.25), inset 0 -6px 0 rgba(0,0,0,.08); }
+  .big.on { background: #ff5a5f; color: #fff; }
+  .big:active { transform: scale(.97); }
+  h2 { font-size: 16px; margin: 0 0 10px; }
+  .chips { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+  .chip { border: 1px solid rgba(255,255,255,.3); background: rgba(255,255,255,.1); color: #fff; border-radius: 16px;
+    padding: 12px 6px; font-size: 16px; font-weight: 700; min-height: 64px; }
+  .chip small { display: block; font-weight: 500; font-size: 12px; opacity: .8; margin-top: 3px; }
+  .chip.sel { background: #fff; color: #0b3d6e; }
+  .hint { font-size: 13px; opacity: .8; margin: 10px 0 0; }
+  .row { display: flex; align-items: center; gap: 10px; margin-top: 12px; }
+  input[type=range] { flex: 1; accent-color: #fff; height: 32px; }
+  .seg { display: grid; grid-template-columns: repeat(3, 1fr); background: rgba(0,0,0,.18); border-radius: 14px; padding: 3px; }
+  .seg button { border: 0; background: none; color: #fff; padding: 11px 4px; border-radius: 11px; font-size: 14px; font-weight: 600; }
+  .seg button.sel { background: #fff; color: #0b3d6e; }
+  .note { font-size: 13px; opacity: .85; text-align: center; line-height: 1.45; }
+  .warn { background: rgba(255,90,95,.25); border-color: rgba(255,160,160,.5); font-size: 14px; line-height: 1.45; display: none; }
+  .home ol { margin: 6px 0 0; padding-left: 20px; font-size: 14px; line-height: 1.6; }
+  .home .top { display: flex; align-items: center; gap: 10px; }
+  .home img { width: 44px; height: 44px; border-radius: 10px; }
+  .home .top b { flex: 1; }
+</style>
+</head>
+<body>
+<div class="bubble" style="width:220px;height:220px;top:-60px;right:-70px"></div>
+<div class="bubble" style="width:140px;height:140px;bottom:120px;left:-50px"></div>
+<div class="bubble" style="width:70px;height:70px;top:40%;right:20px"></div>
+<main>
+  <header>
+    <svg width="34" height="34" viewBox="0 0 34 34" aria-hidden="true"><g fill="#fff">
+      <ellipse cx="17" cy="21" rx="7" ry="10"/><circle cx="10" cy="7" r="2.6"/><circle cx="15" cy="4.5" r="2.6"/><circle cx="20.5" cy="5" r="2.4"/><circle cx="25" cy="8.5" r="2.2"/></g></svg>
+    <h1>Step Sound</h1>
+    <div class="dot" id="dot"><i></i><span>Off</span></div>
+  </header>
+
+  <div class="card warn" id="warn"></div>
+
+  <div class="card count">
+    <div class="n" id="n">0</div>
+    <div class="lbl">steps</div>
+    <button class="link" id="reset">Reset count</button>
+  </div>
+
+  <button class="big" id="go">Start walking</button>
+
+  <div class="card">
+    <h2>Sound</h2>
+    <div class="chips" id="chips"></div>
+    <p class="hint">Tap a sound to hear it.</p>
+    <div class="row"><span>Volume</span><input type="range" id="vol" min="0" max="1" step="0.01"></div>
+  </div>
+
+  <div class="card">
+    <h2>Picks up</h2>
+    <div class="seg" id="seg"></div>
+    <p class="hint">Missing steps? Try Soft steps. Sounds when you're standing still? Try Big steps only.</p>
+  </div>
+
+  <p class="note">Keep this page open with the screen on while you walk.<br>The screen stays awake by itself while it's running.<br>Turn off silent mode if you hear nothing.</p>
+
+  <div class="card home" id="home">
+    <div class="top"><img src="icon-180.png" alt=""><b>Put it on your Home Screen</b><button class="link" id="hideHome">Hide</button></div>
+    <ol>
+      <li>Tap Share at the bottom of Safari (on newer iPhones tap the ••• button first).</li>
+      <li>Tap Add to Home Screen, leave Open as Web App on.</li>
+      <li>Tap Add. Open it from the new Step Sound icon.</li>
+    </ol>
+  </div>
+</main>
+
+<script>
+(() => {
+  const SOUNDS = [
+    { id: "squeak", title: "Suction", sub: "Wet suction cup" },
+    { id: "squish", title: "Squish",  sub: "Soggy wobble" },
+    { id: "plop",   title: "Plop",    sub: "Bubbly pop" },
+  ];
+  const LEVELS = [
+    { id: "soft", title: "Soft steps", th: 0.11 },
+    { id: "normal", title: "Normal", th: 0.17 },
+    { id: "big", title: "Big steps only", th: 0.27 },
+  ];
+  const store = {
+    get(k, d) { try { const v = localStorage.getItem("ss_" + k); return v === null ? d : JSON.parse(v); } catch { return d; } },
+    set(k, v) { try { localStorage.setItem("ss_" + k, JSON.stringify(v)); } catch {} },
+  };
+  let steps = store.get("steps", 0), sound = store.get("sound", "squeak"),
+      level = store.get("level", "normal"), volume = store.get("volume", 0.9), running = false;
+
+  const $ = id => document.getElementById(id);
+  const nEl = $("n"), goEl = $("go"), dotEl = $("dot"), warnEl = $("warn");
+
+  // ---------- Sounds, made from scratch (same recipes as the iPhone app) ----------
+  const SR = 44100;
+  function normalize(x, peak) {
+    let m = 0; for (const v of x) m = Math.max(m, Math.abs(v));
+    if (!m) return x;
+    for (let i = 0; i < x.length; i++) x[i] = x[i] / m * peak;
+    const fade = Math.min(400, x.length);
+    for (let i = 0; i < fade; i++) x[x.length - 1 - i] *= i / fade;
+    return x;
+  }
+  const rnd = () => Math.random() * 2 - 1;
+  function suction(p) {
+    const n = Math.floor(0.26 * SR), out = new Float32Array(n);
+    let ph = 0, ph2 = 0, lp = 0, bp1 = 0, bp2 = 0;
+    for (let i = 0; i < n; i++) {
+      const t = i / SR; let s = 0;
+      if (t < 0.15) {
+        const k = t / 0.15, f = (520 - 350 * k) * p * (1 + 0.18 * Math.sin(2 * Math.PI * 42 * t));
+        ph += 2 * Math.PI * f / SR;
+        const env = Math.min(1, t / 0.008) * Math.pow(1 - k, 0.6);
+        const tone = Math.tanh(2.4 * Math.sin(ph));
+        const fc = 2 * Math.sin(Math.PI * Math.min(f * 2.2, 6000) / SR);
+        bp1 += fc * (rnd() - bp1 - 0.35 * bp2); bp2 += fc * bp1;
+        s = env * (0.55 * tone + 0.6 * bp2);
+      }
+      if (t >= 0.14) {
+        const u = t - 0.14, f = (220 + 480 * Math.exp(-u / 0.018)) * p;
+        ph2 += 2 * Math.PI * f / SR;
+        s += 0.85 * Math.min(1, u / 0.002) * Math.exp(-u / 0.03) * Math.sin(ph2);
+      }
+      lp += 0.55 * (s - lp); out[i] = lp;
+    }
+    return normalize(out, 0.9);
+  }
+  function squish(p) {
+    const n = Math.floor(0.22 * SR), out = new Float32Array(n);
+    let ph = 0, lp = 0, nlp = 0;
+    for (let i = 0; i < n; i++) {
+      const t = i / SR, k = t / 0.22;
+      const f = (240 - 90 * k) * p * (1 + 0.35 * Math.sin(2 * Math.PI * 28 * t));
+      ph += 2 * Math.PI * f / SR;
+      const env = Math.min(1, t / 0.012) * Math.pow(1 - k, 1.4);
+      nlp += 0.12 * (rnd() - nlp);
+      const s = env * (0.7 * Math.tanh(1.8 * Math.sin(ph)) + 1.4 * nlp * (0.5 + 0.5 * Math.sin(2 * Math.PI * 28 * t)));
+      lp += 0.4 * (s - lp); out[i] = lp;
+    }
+    return normalize(out, 0.9);
+  }
+  function plop(p) {
+    const n = Math.floor(0.16 * SR), out = new Float32Array(n);
+    let ph = 0;
+    for (let i = 0; i < n; i++) {
+      const t = i / SR, f = (260 + 900 * (1 - Math.exp(-t / 0.035))) * p;
+      ph += 2 * Math.PI * f / SR;
+      out[i] = Math.min(1, t / 0.003) * Math.exp(-t / 0.04) * Math.sin(ph);
+    }
+    return normalize(out, 0.9);
+  }
+  const RECIPES = { squeak: suction, squish, plop };
+
+  let ctx = null, gain = null, takes = {}, takeIdx = 0;
+  function ensureAudio() {
+    if (!ctx) {
+      try { if (navigator.audioSession) navigator.audioSession.type = "playback"; } catch {}
+      ctx = new (window.AudioContext || window.webkitAudioContext)({ sampleRate: SR });
+      gain = ctx.createGain(); gain.gain.value = volume; gain.connect(ctx.destination);
+      for (const s of SOUNDS) takes[s.id] = [0.94, 1.0, 1.06].map(p => {
+        const data = RECIPES[s.id](p), b = ctx.createBuffer(1, data.length, SR);
+        b.getChannelData(0).set(data); return b;
+      });
+    }
+    if (ctx.state !== "running") ctx.resume();
+  }
+  function play(id) {
+    ensureAudio();
+    const list = takes[id]; takeIdx = (takeIdx + 1 + Math.floor(Math.random() * 2)) % list.length;
+    const src = ctx.createBufferSource(); src.buffer = list[takeIdx]; src.connect(gain); src.start();
+  }
+
+  // ---------- Step finder (same math as the iPhone app) ----------
+  const finder = { smooth: 0, armed: true, last: 0 };
+  const threshold = () => LEVELS.find(l => l.id === level).th;
+  function onMotion(e) {
+    if (!running) return;
+    const a = e.acceleration, g0 = e.accelerationIncludingGravity;
+    if (!a || !g0 || a.x === null || g0.x === null) return;
+    const ua = [a.x / 9.81, a.y / 9.81, a.z / 9.81];
+    const gr = [(g0.x - a.x) / 9.81, (g0.y - a.y) / 9.81, (g0.z - a.z) / 9.81];
+    const gl = Math.hypot(...gr) || 1;
+    const along = Math.abs((ua[0] * gr[0] + ua[1] * gr[1] + ua[2] * gr[2]) / gl);
+    const jolt = 0.7 * along + 0.3 * Math.hypot(...ua);
+    finder.smooth += 0.5 * (jolt - finder.smooth);
+    const now = performance.now() / 1000, th = threshold();
+    if (finder.armed && finder.smooth > th && now - finder.last > 0.28) {
+      finder.armed = false; finder.last = now; didStep();
+    } else if (!finder.armed && finder.smooth < th * 0.45) {
+      finder.armed = true;
+    }
+    gotMotion = true;
+  }
+  function didStep() {
+    play(sound);
+    steps++; store.set("steps", steps); renderCount(true);
+  }
+
+  // ---------- Keep the screen awake ----------
+  let lock = null;
+  async function wake(on) {
+    try {
+      if (on && "wakeLock" in navigator) lock = await navigator.wakeLock.request("screen");
+      if (!on && lock) { await lock.release(); lock = null; }
+    } catch {}
+  }
+  document.addEventListener("visibilitychange", () => {
+    if (document.visibilityState === "visible" && running) { wake(true); ensureAudio(); }
+  });
+
+  // ---------- Start / stop ----------
+  let gotMotion = false;
+  async function start() {
+    ensureAudio();
+    if (typeof DeviceMotionEvent !== "undefined" && typeof DeviceMotionEvent.requestPermission === "function") {
+      try {
+        const r = await DeviceMotionEvent.requestPermission();
+        if (r !== "granted") return showWarn("Step Sound needs Motion to hear your steps. Close this tab, open the link again and tap Allow.");
+      } catch { return showWarn("Tap Start walking again and choose Allow when Safari asks about Motion."); }
+    }
+    if (typeof DeviceMotionEvent === "undefined") return showWarn("This phone's browser doesn't share motion. Open the link in Safari.");
+    window.addEventListener("devicemotion", onMotion);
+    running = true; gotMotion = false; finder.armed = true; finder.smooth = 0;
+    wake(true); render();
+    setTimeout(() => { if (running && !gotMotion) showWarn("No motion coming in. Open the link in Safari (not inside Instagram or another app)."); }, 2500);
+  }
+  function stop() {
+    running = false; window.removeEventListener("devicemotion", onMotion); wake(false); render();
+  }
+  function showWarn(t) { warnEl.textContent = t; warnEl.style.display = "block"; }
+
+  // ---------- Screen ----------
+  function renderCount(bump) {
+    nEl.textContent = steps.toLocaleString();
+    if (bump) { nEl.classList.add("bump"); setTimeout(() => nEl.classList.remove("bump"), 120); }
+  }
+  function render() {
+    goEl.textContent = running ? "Stop" : "Start walking";
+    goEl.classList.toggle("on", running);
+    dotEl.classList.toggle("on", running);
+    dotEl.querySelector("span").textContent = running ? "On" : "Off";
+    if (running) warnEl.style.display = "none";
+    $("chips").innerHTML = SOUNDS.map(s => `<button class="chip ${s.id === sound ? "sel" : ""}" data-s="${s.id}">${s.title}<small>${s.sub}</small></button>`).join("");
+    $("seg").innerHTML = LEVELS.map(l => `<button class="${l.id === level ? "sel" : ""}" data-l="${l.id}">${l.title}</button>`).join("");
+  }
+  goEl.onclick = () => running ? stop() : start();
+  $("reset").onclick = () => { steps = 0; store.set("steps", 0); renderCount(); };
+  $("chips").onclick = e => { const b = e.target.closest("[data-s]"); if (!b) return; sound = b.dataset.s; store.set("sound", sound); play(sound); render(); };
+  $("seg").onclick = e => { const b = e.target.closest("[data-l]"); if (!b) return; level = b.dataset.l; store.set("level", level); render(); };
+  const vol = $("vol"); vol.value = volume;
+  vol.oninput = () => { volume = +vol.value; store.set("volume", volume); if (gain) gain.gain.value = volume; };
+  const standalone = window.navigator.standalone || matchMedia("(display-mode: standalone)").matches;
+  if (standalone || store.get("hideHome", false)) $("home").style.display = "none";
+  $("hideHome").onclick = () => { store.set("hideHome", true); $("home").style.display = "none"; };
+  renderCount(); render();
+})();
+</script>
+</body>
+</html>
